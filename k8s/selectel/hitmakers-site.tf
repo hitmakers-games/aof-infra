@@ -1,6 +1,6 @@
 locals {
   site_image_digest = "sha256:96804fe33cf4b6fb1ddb5a844acbeba39685169c6d36931b59e3520b9939cb06"
-  # The registry was unavailable for website commit 813940d. A later image
+  # The homepage is mounted separately for this digest. A later image
   # contains the page itself and automatically drops the two file mounts.
   site_home_override = local.site_image_digest == "sha256:96804fe33cf4b6fb1ddb5a844acbeba39685169c6d36931b59e3520b9939cb06"
   site_labels        = { app = "hitmakers-site" }
@@ -23,19 +23,19 @@ resource "kubernetes_secret_v1" "site_registry" {
 # Adopt the immutable page published while the state backend was unavailable.
 import {
   for_each = var.public_sites_enabled && local.site_home_override ? { homepage = 0 } : {}
-  to       = kubernetes_config_map_v1.site_home_813940d[each.value]
-  id       = "public-sites/hitmakers-home-813940d"
+  to       = kubernetes_config_map_v1.site_home_9b0bed5[each.value]
+  id       = "public-sites/hitmakers-home-9b0bed5"
 }
 
-resource "kubernetes_config_map_v1" "site_home_813940d" {
+resource "kubernetes_config_map_v1" "site_home_9b0bed5" {
   count = var.public_sites_enabled && local.site_home_override ? 1 : 0
   metadata {
-    name      = "hitmakers-home-813940d"
+    name      = "hitmakers-home-9b0bed5"
     namespace = kubernetes_namespace.public_sites[0].metadata[0].name
   }
   immutable   = true
-  data        = { "index.html" = file("${path.module}/hitmakers-home-813940d.html") }
-  binary_data = { "index.html.gz" = base64gzip(file("${path.module}/hitmakers-home-813940d.html")) }
+  data        = { "index.html" = file("${path.module}/hitmakers-home-9b0bed5.html") }
+  binary_data = { "index.html.gz" = base64gzip(file("${path.module}/hitmakers-home-9b0bed5.html")) }
 }
 
 resource "kubernetes_deployment_v1" "hitmakers_site" {
@@ -59,7 +59,7 @@ resource "kubernetes_deployment_v1" "hitmakers_site" {
           name = kubernetes_secret_v1.site_registry[0].metadata[0].name
         }
         dynamic "volume" {
-          for_each = kubernetes_config_map_v1.site_home_813940d
+          for_each = kubernetes_config_map_v1.site_home_9b0bed5
           content {
             name = "homepage"
             config_map {
