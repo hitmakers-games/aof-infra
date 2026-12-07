@@ -1,3 +1,9 @@
+{{- if and (or .Values.developer.enabled .Values.observer.enabled .Values.coordinator.enabled) (not (and (eq .Release.Name "aof-agent-telegram") (eq .Release.Namespace "aof-agent"))) }}
+{{- fail "AOF cluster integrations belong to the aof-agent/aof-agent-telegram release" }}
+{{- end }}
+{{- if and .Values.externalEngine .Values.engine.enabled }}
+{{- fail "Choose either an external worker or the engine container" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -13,9 +19,12 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/instance: {{ .Release.Name }}
+        {{- if .Values.coordinator.enabled }}
         app.kubernetes.io/part-of: aof-agent
         aof-agent/workspace: "true"
+        {{- end }}
     spec:
+      {{- if .Values.coordinator.enabled }}
       affinity:
         podAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -23,6 +32,7 @@ spec:
                 matchLabels:
                   aof-agent/workspace: "true"
               topologyKey: kubernetes.io/hostname
+      {{- end }}
       automountServiceAccountToken: false
       {{- if .Values.developer.enabled }}
       serviceAccountName: {{ .Release.Name }}-developer
@@ -43,7 +53,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: telegram
-          image: {{ printf "%s@%s" .Values.image.repository (required "image.digest is required" .Values.image.digest) | quote }}
+          image: {{ printf "%s@%s" (required "image.repository is required" .Values.image.repository) (required "image.digest is required" .Values.image.digest) | quote }}
           command: ["python3", "/opt/aof-agent/telegram/bot.py", "serve"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -51,6 +61,8 @@ spec:
             capabilities:
               drop: [ALL]
           env:
+            - name: TELEGRAM_CONVERSATION_ENABLED
+              value: {{ or .Values.engine.enabled .Values.externalEngine | quote }}
             - name: HTTPS_PROXY
               value: {{ .Values.proxyUrl | quote }}
             {{- if .Values.database.enabled }}
@@ -90,7 +102,7 @@ spec:
         {{- if .Values.engine.enabled }}
         - name: engine
           image: {{ printf "%s@%s" .Values.engine.repository (required "engine.digest is required" .Values.engine.digest) | quote }}
-          command: ["python3", "-m", "worker.chat"]
+          command: {{ .Values.engine.command | toJson }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -103,6 +115,10 @@ spec:
               type: Unconfined
             {{- end }}
           env:
+            {{- if .Values.engine.configMap }}
+            - name: BOT_INSTRUCTIONS_FILE
+              value: /etc/bot-engine/instructions.md
+            {{- end }}
             - name: HTTPS_PROXY
               value: {{ .Values.proxyUrl | quote }}
             {{- if .Values.database.enabled }}
@@ -129,6 +145,11 @@ spec:
             initialDelaySeconds: 2
             periodSeconds: 15
           volumeMounts:
+            {{- if .Values.engine.configMap }}
+            - name: engine-config
+              mountPath: /etc/bot-engine
+              readOnly: true
+            {{- end }}
             - name: engine-state
               mountPath: /state
             {{- if .Values.database.enabled }}
@@ -273,7 +294,10 @@ spec:
             claimName: {{ .Release.Name }}
         - name: credentials
           secret:
-            secretName: {{ .Values.secretName }}
+            secretName: {{ default .Release.Name .Values.secretName }}
+            items:
+              - {key: token, path: token}
+              - {key: admin-id, path: admin-id}
             defaultMode: 0440
         - name: tmp
           emptyDir:
@@ -296,9 +320,14 @@ spec:
                       path: ca.crt
         {{- end }}
         {{- if .Values.engine.enabled }}
+        {{- if .Values.engine.configMap }}
+        - name: engine-config
+          configMap:
+            name: {{ .Values.engine.configMap }}
+        {{- end }}
         - name: engine-state
           persistentVolumeClaim:
-            claimName: {{ .Values.engine.stateClaim }}
+            claimName: {{ required "engine.stateClaim must belong to this bot" .Values.engine.stateClaim }}
         - name: engine-tmp
           emptyDir:
             sizeLimit: 256Mi

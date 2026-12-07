@@ -6,7 +6,9 @@ metadata:
     helm.sh/resource-policy: keep
 spec:
   accessModes: [ReadWriteOnce]
+  {{- if .Values.storageClassName }}
   storageClassName: {{ .Values.storageClassName | quote }}
+  {{- end }}
   resources:
     requests:
       storage: {{ .Values.storageSize }}

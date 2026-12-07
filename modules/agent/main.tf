@@ -50,7 +50,7 @@ data "kubernetes_resources" "runtime" {
 
 locals {
   running_digest = try(split("@", data.kubernetes_resources.runtime.objects[0].spec.template.spec.containers[0].image)[1], null)
-  image_digest   = coalesce(var.image_digest, local.running_digest, yamldecode(file("${path.module}/../../k8s/agent-telegram/values.yaml")).image.digest)
+  image_digest   = coalesce(var.image_digest, local.running_digest, yamldecode(file("${path.module}/../../k8s/agent-telegram/aof-values.yaml")).image.digest)
   releases = {
     telegram  = { name = "aof-agent-telegram", chart = "${path.module}/../../k8s/agent-telegram" }
     coding    = { name = "aof-agent-coding", chart = "${path.module}/../../k8s/agent-coding" }
@@ -74,7 +74,7 @@ resource "helm_release" "agent" {
 
   values = concat(
     [file("${each.value.chart}/values.yaml")],
-    each.key == "telegram" ? [yamlencode({ image = { digest = local.image_digest }, engine = { digest = local.image_digest } })] : [],
+    each.key == "telegram" ? [file("${each.value.chart}/aof-values.yaml"), yamlencode({ image = { digest = local.image_digest }, engine = { digest = local.image_digest } })] : [],
     each.key == "coding" ? [yamlencode({ image = { digest = local.image_digest } })] : [],
     each.key == "worker" ? [file("${path.module}/../../k8s/agent-worker/login-values.yaml"), yamlencode({ replicas = 0 })] : []
   )
