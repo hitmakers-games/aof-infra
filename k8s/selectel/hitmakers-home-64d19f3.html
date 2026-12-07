@@ -62,8 +62,8 @@
       <p class="muted">Один аккаунт на телефоне, планшете и компьютере.</p>
       <div class="stores" data-stores>
   <a class="store web" data-store="web" href="https://zazer.mobi/?utm_source=adv_land">Играть в браузере</a>
-  <button type="button" class="store" data-store="gp" data-notice="Приложение скоро появится в Google Play." aria-label="Приложение скоро появится в Google Play."><img src="/assets/google-play-badge.f5fa0b6501.png" alt=""></button>
   <a class="store" data-store="ru" href="https://www.rustore.ru/catalog/app/com.example.helloandroid?utm_source=adv_land"><img src="/assets/rustore.446a80cee3.svg" alt="Скачайте из RuStore"></a>
+  <button type="button" class="store" data-store="gp" data-notice="Приложение скоро появится в Google Play." aria-label="Приложение скоро появится в Google Play."><img src="/assets/google-play-badge.f5fa0b6501.png" alt=""></button>
   <button type="button" class="store" data-store="as" data-notice="Приложение скоро появится в App Store." aria-label="Приложение скоро появится в App Store."><img src="/assets/app-store-badge.27f35c64f2.svg" alt=""></button>
 </div>
 <p class="store-notice" role="status"></p>
@@ -99,8 +99,8 @@
     <div>
       <div class="stores" data-stores>
   <a class="store web" data-store="web" href="https://zazer.mobi/?utm_source=adv_land">Играть в браузере</a>
-  <button type="button" class="store" data-store="gp" data-notice="Приложение скоро появится в Google Play." aria-label="Приложение скоро появится в Google Play."><img src="/assets/google-play-badge.f5fa0b6501.png" alt=""></button>
   <a class="store" data-store="ru" href="https://www.rustore.ru/catalog/app/com.example.helloandroid?utm_source=adv_land"><img src="/assets/rustore.446a80cee3.svg" alt="Скачайте из RuStore"></a>
+  <button type="button" class="store" data-store="gp" data-notice="Приложение скоро появится в Google Play." aria-label="Приложение скоро появится в Google Play."><img src="/assets/google-play-badge.f5fa0b6501.png" alt=""></button>
   <button type="button" class="store" data-store="as" data-notice="Приложение скоро появится в App Store." aria-label="Приложение скоро появится в App Store."><img src="/assets/app-store-badge.27f35c64f2.svg" alt=""></button>
 </div>
 <p class="store-notice" role="status"></p>
@@ -122,10 +122,9 @@
       var first = get(p === 'android' ? 'gp' : 'as'), last = get(p === 'android' ? 'as' : 'gp');
       var ru = get('ru');
       box.appendChild(get('web'));
+      if (ru) box.appendChild(ru);
       box.appendChild(first);
-      if (ru && p === 'android') box.appendChild(ru);
       box.appendChild(last);
-      if (ru && p === 'ios') box.appendChild(ru);
     });
     document.documentElement.classList.add('mobile', p);
   } catch (e) { /* keep the computer order */ }
