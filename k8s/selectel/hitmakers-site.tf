@@ -38,7 +38,7 @@ resource "kubernetes_deployment_v1" "hitmakers_site" {
         }
         container {
           name  = "nginx"
-          image = "cr.selcloud.ru/aof-registry/hitmakers-site@sha256:afeec1e9b1a6f6de901ed0454bb946bd6453787f1ff09d98318501e46228fc18"
+          image = "cr.selcloud.ru/aof-registry/hitmakers-site@sha256:34ec1625c8e2b0392c1423a643a7d46d6421842d266db027101e3c399f541893"
           port {
             container_port = 8080
           }
