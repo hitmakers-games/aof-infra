@@ -440,7 +440,7 @@ resource "kubernetes_ingress_v1" "wordpress" {
 
             backend {
               service {
-                name = kubernetes_service.wordpress.metadata[0].name
+                name = lookup(var.service_by_host, rule.value, kubernetes_service.wordpress.metadata[0].name)
 
                 port {
                   number = 80

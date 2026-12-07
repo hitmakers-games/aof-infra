@@ -37,7 +37,7 @@ The Selectel cluster currently runs:
 - Redis, Ignite, RabbitMQ, PostgreSQL, and frontend gateway per AOF namespace.
 - CloudNativePG PostgreSQL with physical backups, WAL archive, and logical dump CronJobs.
 - Jenkins for frontend builds, backend image builds, deployments, and manual DB dump/restore jobs.
-- `public-sites` namespace with WordPress sites for `l.zazer.mobi`, `hitmakers.games`, and `hitmakers.website`.
+- `public-sites` namespace with the static site `hitmakers.games`, the redirect from `l.zazer.mobi`, and WordPress for `hitmakers.website`.
 - S3 backups for public sites.
 - `observability` namespace with Grafana, Loki, Alloy, and a dedicated-server log push gateway.
 - ingress-nginx and cert-manager for public HTTPS access.

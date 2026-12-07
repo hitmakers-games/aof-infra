@@ -109,3 +109,9 @@ variable "cluster_issuer_name" {
   type        = string
   default     = "letsencrypt-prod"
 }
+
+variable "service_by_host" {
+  description = "Alternate port-80 service for hosts migrated from WordPress."
+  type        = map(string)
+  default     = {}
+}

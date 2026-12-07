@@ -346,8 +346,8 @@ Sites:
 
 | Module key | Hosts | Purpose |
 | --- | --- | --- |
-| `l-zazer` | `l.zazer.mobi` | landing WordPress site |
-| `hitmakers` | `hitmakers.games`, `hitmakers.website` | official public site |
+| `l-zazer` | `l.zazer.mobi` | redirect to hitmakers.games via hitmakers-site |
+| `hitmakers` | `hitmakers.games`, `hitmakers.website` | static site on hitmakers.games, WordPress on hitmakers.website |
 
 The `l-zazer` landing accepts files up to 128 MiB. Its PHP ConfigMap sets
 `upload_max_filesize=128M`, `post_max_size=144M`, and `memory_limit=256M`;
@@ -375,10 +375,11 @@ Public sites map:
 ```mermaid
 flowchart TB
   subgraph public[public-sites namespace]
-    lIngress[l.zazer.mobi Ingress] --> lWp[l-zazer WordPress]
-    hIngress[hitmakers.games / hitmakers.website Ingress] --> hWp[hitmakers WordPress]
+    lIngress[l.zazer.mobi Ingress] --> site[hitmakers-site]
+    hIngress[hitmakers Ingress] -->|hitmakers.games| site
+    hIngress -->|hitmakers.website| hWp[hitmakers WordPress]
 
-    lWp --> lFiles[l-zazer files PVC]
+    lWp[l-zazer WordPress] --> lFiles[l-zazer files PVC]
     lWp --> lDb[l-zazer MariaDB]
     lDb --> lDbPVC[l-zazer DB PVC]
 
