@@ -257,14 +257,20 @@ kubectl -n public-sites get pods,svc,ingress,pvc,cronjob
 
 Expected sites:
 
-- `l.zazer.mobi` -> `l-zazer-wordpress`
-- `hitmakers.games`, `hitmakers.website` -> `hitmakers-wordpress`
+- `hitmakers.games` -> `hitmakers-site` (static site)
+- `l.zazer.mobi` -> `hitmakers-site` (301 to the home page of hitmakers.games with the incoming query string)
+- `hitmakers.website` -> `hitmakers-site` (301 to hitmakers.games with the incoming path and query string)
+
+The website image digest is pinned in `k8s/selectel/hitmakers-site.tf`. To roll back the switch,
+remove the `service_by_host` overrides in the `public_sites` module call, review the plan
+for the two WordPress ingresses and apply it. Both original WordPress deployments and volumes are retained.
 
 Public site request flow:
 
 ```mermaid
 flowchart LR
   browser[Browser] --> ingress[WordPress Ingress]
+  ingress --> static[hitmakers-site Service]
   ingress --> svc[WordPress Service]
   svc --> wp[WordPress Pod]
   wp --> files[Files PVC]

@@ -492,6 +492,10 @@ module "public_sites" {
   name      = each.key
   namespace = local.public_sites_namespace
   hosts     = each.value.hosts
+  service_by_host = {
+    for host in each.value.hosts : host => kubernetes_service_v1.hitmakers_site[0].metadata[0].name
+    if contains(["hitmakers.games", "hitmakers.website", "l.zazer.mobi"], host)
+  }
 
   wordpress_image = each.value.wordpress_image
 
