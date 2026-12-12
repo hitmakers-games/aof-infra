@@ -59,9 +59,22 @@ ingress:
 podAnnotations:
   ci.aof/build: "$BUILD_ID"
 EOF
+if [ "$NAMESPACE" = aof-release ] && [ "$SPRING_PROFILE" = tstRel ]; then
+  echo 'extraEnv:'
+  for key in APP_PLAYMARKET_PURCHASE_SECRET APP_PLAYMARKET_PACKAGE_NAME APP_PLAYMARKET_SERVICE_ACCOUNT_JSON; do
+    cat <<EOF
+  - name: $key
+    valueFrom:
+      secretKeyRef:
+        name: aof-play-purchases
+        key: $key
+EOF
+  done
+elif [ -n "${BACKEND_JAVA_OPTIONS:-}" ]; then
+  echo 'extraEnv:'
+fi
 if [ -n "${BACKEND_JAVA_OPTIONS:-}" ]; then
   cat <<EOF
-extraEnv:
   - name: JDK_JAVA_OPTIONS
     value: "$BACKEND_JAVA_OPTIONS"
 EOF

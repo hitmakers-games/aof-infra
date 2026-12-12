@@ -480,6 +480,14 @@ Cancellation and failure terminate the Helm process group and bound diagnostics.
 A pending Helm release is reported for operator review; its metadata is never deleted
 or automatically unlocked.
 
+The RU test backend (`aof-release`, profile `tstRel`) requires the Kubernetes Secret
+`aof-play-purchases` in that namespace. Provision it before deployment with
+`APP_PLAYMARKET_PACKAGE_NAME`, `APP_PLAYMARKET_SERVICE_ACCOUNT_JSON` (the complete
+service account JSON), and `APP_PLAYMARKET_PURCHASE_SECRET` (the same literal
+text as the Android build). Keep values out of Git, Helm values and logs.
+After a rotation restart the test backend while the shared deployment lock is
+idle, then confirm readiness and make a license-tester purchase using a test card.
+
 Run script regression checks with
 `python3 -m unittest discover -s modules/jenkins/tests -v` (requires Bash and jq).
 The console helper's source, build instructions, and test are in
