@@ -64,6 +64,22 @@ class DeploymentTests(unittest.TestCase):
   self.env=dict(os.environ,PATH=str(self.root)+':'+os.environ['PATH'],WORKSPACE=str(self.root),CHART_SOURCE=str(chart),STATUS_INTERVAL='0.05',DEPLOY_SECONDS='10',DEPLOY_TIMEOUT='15m',BUILD_ID='run-1',COUNT_FILE=str(self.root/'count'),HELM_PID=str(self.root/'helm-pid'),PULL_FAILURE_GRACE='0')
   for k in ['NAMESPACE','RELEASE_NAME','DB_CLUSTER','IMAGE_REPOSITORY','IMAGE_TAG','ADMIN_PVC','SPRING_PROFILE','BACKEND_MEMORY_REQUEST','BACKEND_MEMORY_LIMIT','STARTUP_FAILURE_THRESHOLD','HOST','LEGACY_HOST','TLS_SECRET','LEGACY_TLS_SECRET']:self.env[k]='test'
  def tearDown(self):self.temp.cleanup()
+ def test_play_secret_is_limited_to_release_and_preserves_java_options(self):
+  for ns,profile,play in [('aof-release','tstRel',True),('aof-dev','tstDev',False),
+                          ('aof-feature','tstFea',False),('aof-release','tstDev',False),
+                          ('aof-dev','tstRel',False)]:
+   for options in ['', '-Xss64m']:
+    with self.subTest(ns=ns,profile=profile,options=options):
+     env=dict(self.env,NAMESPACE=ns,SPRING_PROFILE=profile,BACKEND_JAVA_OPTIONS=options,
+              DB_SECRET='db',IMAGE_DIGEST='sha256:'+'1'*64,APP_PLAYMARKET_PURCHASE_SECRET='never-render-this')
+     values=subprocess.check_output(['bash',str(TOOLS/'values.sh')],env=env,text=True)
+     self.assertNotIn('never-render-this',values)
+     self.assertEqual(values.count('extraEnv:'),int(play or bool(options)))
+     self.assertEqual(values.count('name: JDK_JAVA_OPTIONS'),int(bool(options)))
+     self.assertEqual(values.count('name: aof-play-purchases'),3 if play else 0)
+     for key in ['PURCHASE_SECRET','PACKAGE_NAME','SERVICE_ACCOUNT_JSON']:
+      self.assertEqual(values.count('name: APP_PLAYMARKET_'+key),int(play))
+      self.assertEqual(values.count('key: APP_PLAYMARKET_'+key),int(play))
  def run_case(self,scenario):
   self.env['SCENARIO']=scenario
   return subprocess.run(['bash',str(TOOLS/'deploy.sh')],env=self.env,capture_output=True,text=True,timeout=20)
