@@ -687,6 +687,9 @@ resource "helm_release" "grafana" {
           dedicated-stands = {
             json = jsonencode(local.dedicated_stands_dashboard)
           }
+          aof-startup = {
+            json = jsonencode(local.startup_dashboard)
+          }
         }
       }
 
