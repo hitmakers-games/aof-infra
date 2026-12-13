@@ -53,3 +53,9 @@ variable "prefix" {
   type        = string
   default     = ""
 }
+
+variable "fast_static" {
+  description = "Serve compressed JS/CSS and absorb concurrent browser requests on this gateway."
+  type        = bool
+  default     = false
+}
