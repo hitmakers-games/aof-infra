@@ -469,6 +469,8 @@ module "frontend_gateway" {
 
   source = "../../modules/frontend-gateway"
 
+  fast_static = each.key == "release"
+
   name             = "frontend-gateway"
   namespace        = each.value.namespace
   create_namespace = false

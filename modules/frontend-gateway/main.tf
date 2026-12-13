@@ -8,6 +8,11 @@ resource "kubernetes_namespace" "frontend" {
 
 locals {
   object_prefix = trim(var.prefix, "/")
+  # Preserve the script and checksum of gateways that have not opted in.
+  server = templatefile("${path.module}/server.py.tftpl", {
+    fast_static = var.fast_static
+    static_code = file("${path.module}/static.py")
+  })
 }
 
 resource "kubernetes_secret" "s3" {
@@ -31,7 +36,7 @@ resource "kubernetes_config_map" "proxy" {
   }
 
   data = {
-    "server.py" = file("${path.module}/server.py")
+    "server.py" = local.server
   }
 }
 
@@ -66,7 +71,7 @@ resource "kubernetes_deployment" "frontend" {
         }
 
         annotations = {
-          "checksum/server.py" = filesha256("${path.module}/server.py")
+          "checksum/server.py" = sha256(local.server)
         }
       }
 

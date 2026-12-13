@@ -93,10 +93,14 @@ def signed_request(key):
     })
 
 
+%{ if fast_static ~}
+${static_code}
+%{ else ~}
 def fetch(key):
     return urllib.request.urlopen(signed_request(key), timeout=20)
 
 
+%{ endif ~}
 class Handler(BaseHTTPRequestHandler):
     def serve_path(self, send_body):
         if self.path == "/nginx-health":
@@ -107,6 +111,10 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         key = normalize_key(self.path)
+%{ if fast_static ~}
+        serve_static(self, key, send_body)
+
+%{ else ~}
         try:
             response = fetch(key)
         except urllib.error.HTTPError as err:
@@ -128,6 +136,7 @@ class Handler(BaseHTTPRequestHandler):
             if send_body:
                 self.wfile.write(response.read())
 
+%{ endif ~}
     def do_GET(self):
         self.serve_path(send_body=True)
 
@@ -138,4 +147,8 @@ class Handler(BaseHTTPRequestHandler):
         print("%s - %s" % (self.address_string(), fmt % args), flush=True)
 
 
+%{ if fast_static ~}
+StaticServer(("0.0.0.0", 8080), Handler).serve_forever()
+%{ else ~}
 ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+%{ endif ~}
