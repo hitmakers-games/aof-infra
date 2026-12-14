@@ -6,7 +6,7 @@ apiVersion: v1
 kind: ResourceQuota
 metadata: {name: preview-budget}
 spec:
-  hard: {pods: "1", limits.memory: 10Gi, limits.cpu: "3", requests.memory: 8Gi, requests.cpu: 600m}
+  hard: {pods: "1", limits.memory: 11Gi, limits.cpu: "3", requests.memory: 8Gi, requests.cpu: 600m}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -57,6 +57,8 @@ metadata: {name: game}
 spec:
   replicas: 1
   serviceName: game
+  # The worker replaces this pod before every build. Preserve in-flight QA on upgrades.
+  updateStrategy: {type: OnDelete, rollingUpdate: null}
   selector:
     matchLabels: {app: disposable-game}
   template:
@@ -123,7 +125,7 @@ spec:
             failureThreshold: 90
           resources:
             requests: {cpu: 375m, memory: 6656Mi, ephemeral-storage: 1Gi}
-            limits: {cpu: 1500m, memory: 7984Mi, ephemeral-storage: 2Gi}
+            limits: {cpu: 1500m, memory: 9008Mi, ephemeral-storage: 2Gi}
           volumeMounts:
             - {name: source, mountPath: /app}
             - {name: game-tmp, mountPath: /tmp}
