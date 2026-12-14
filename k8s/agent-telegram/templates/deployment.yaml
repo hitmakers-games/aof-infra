@@ -63,6 +63,8 @@ spec:
           env:
             - name: TELEGRAM_CONVERSATION_ENABLED
               value: {{ or .Values.engine.enabled .Values.externalEngine | quote }}
+            - name: TELEGRAM_GROUP_IDS
+              value: {{ join "," .Values.groupIds | quote }}
             - name: HTTPS_PROXY
               value: {{ .Values.proxyUrl | quote }}
             {{- if .Values.database.enabled }}

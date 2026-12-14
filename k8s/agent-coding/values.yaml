@@ -4,6 +4,10 @@ image:
 imagePullSecrets:
   - name: selectel-registry
 enabled: true
+# Automatically prepare local changes for tickets assigned to the Jira service account.
+jiraAutoStart: true
+# Set only with authenticated per-attempt game routes and browser services in aof-previews.
+previewDomain: ""
 workspaceClaim: aof-agent-workspace
 stateClaim: aof-agent-worker-state
 githubSecret: aof-agent-github

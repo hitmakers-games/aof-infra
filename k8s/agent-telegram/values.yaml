@@ -8,6 +8,8 @@ proxyUrl: ""
 storageClassName: ""
 storageSize: 1Gi
 externalEngine: false
+# Selected Telegram groups, e.g. [-1000000000001]. Private conversations only by default.
+groupIds: []
 engine:
   enabled: false
   repository: ""

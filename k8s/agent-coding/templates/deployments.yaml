@@ -51,6 +51,12 @@ spec:
             capabilities:
               drop: [ALL]
           env:
+            {{- with $.Values.previewDomain }}
+            - name: AOF_PREVIEW_DOMAIN
+              value: {{ . | quote }}
+            {{- end }}
+            - name: AOF_JIRA_AUTOSTART
+              value: {{ $.Values.jiraAutoStart | default false | quote }}
             - name: AOF_DATABASE_DSN_FILE
               value: /run/secrets/database/uri
             - name: AOF_DATABASE_CA_FILE

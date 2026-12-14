@@ -10,6 +10,18 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress: []
   egress:
+    {{- if .Values.previewDomain }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: aof-previews
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: preview-browser
+      ports:
+        - protocol: TCP
+          port: 9180
+    {{- end }}
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
