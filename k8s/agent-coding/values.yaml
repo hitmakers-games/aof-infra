@@ -6,6 +6,7 @@ imagePullSecrets:
 enabled: true
 # Automatically prepare local changes for tickets assigned to the Jira service account.
 jiraAutoStart: true
+gameRunner: true
 # Set only with authenticated per-attempt game routes and browser services in aof-previews.
 previewDomain: ""
 workspaceClaim: aof-agent-workspace

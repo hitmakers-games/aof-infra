@@ -10,7 +10,7 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress: []
   egress:
-    {{- if .Values.previewDomain }}
+    {{- if or .Values.gameRunner .Values.previewDomain }}
     - to:
         - namespaceSelector:
             matchLabels:
@@ -21,6 +21,10 @@ spec:
       ports:
         - protocol: TCP
           port: 9180
+        {{- if .Values.gameRunner }}
+        - protocol: TCP
+          port: 9190
+        {{- end }}
     {{- end }}
     - to:
         - ipBlock:

@@ -51,6 +51,12 @@ spec:
             capabilities:
               drop: [ALL]
           env:
+            {{- if $.Values.gameRunner }}
+            - name: AOF_GAME_RUNNER
+              value: "true"
+            - name: AOF_JIRA_PULL_REQUESTS
+              value: "true"
+            {{- end }}
             {{- with $.Values.previewDomain }}
             - name: AOF_PREVIEW_DOMAIN
               value: {{ . | quote }}

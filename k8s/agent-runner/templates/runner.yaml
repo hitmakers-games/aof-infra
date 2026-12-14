@@ -1,0 +1,154 @@
+{{- if ne .Release.Namespace "aof-previews" }}{{ fail "Dedicated namespace required" }}{{ end }}
+{{- range $name := list "runner" "browser" "postgres" }}
+{{- if not (regexMatch "^sha256:[0-9a-f]{64}$" (index $.Values $name)) }}{{ fail "Pin all images" }}{{ end }}
+{{- end }}
+apiVersion: v1
+kind: ResourceQuota
+metadata: {name: preview-budget}
+spec:
+  hard: {pods: "1", limits.memory: 10Gi, limits.cpu: "3", requests.memory: 8Gi, requests.cpu: 600m}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: private-games}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress: []
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: aof-agent}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: aof-agent-coding
+              app.kubernetes.io/component: executor
+      ports: [{port: 9180}, {port: 9190}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: rotate-preview}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    resourceNames: ["game-0"]
+    verbs: ["get", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: rotate-preview}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: rotate-preview}
+subjects:
+  - {kind: ServiceAccount, name: aof-agent-telegram-developer, namespace: aof-agent}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: game}
+spec:
+  clusterIP: None
+  selector: {app: disposable-game}
+  ports:
+    - {name: build, port: 9190}
+    - {name: browser, port: 9180}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: game}
+spec:
+  replicas: 1
+  serviceName: game
+  selector:
+    matchLabels: {app: disposable-game}
+  template:
+    metadata:
+      labels: {app: disposable-game, app.kubernetes.io/component: preview-browser}
+    spec:
+      terminationGracePeriodSeconds: 8
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      imagePullSecrets: [{name: selectel-registry}]
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: postgres
+          restartPolicy: Always
+          image: cr.selcloud.ru/aof-registry/aof-agent-preview-postgres@{{ .Values.postgres }}
+          args: [postgres, -c, listen_addresses=127.0.0.1, -c, unix_socket_directories=/var/run/postgresql]
+          securityContext: &locked
+            runAsUser: 70
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+            readOnlyRootFilesystem: true
+          env:
+            - {name: PGDATA, value: /var/lib/postgresql/data/game}
+            - {name: PGHOST, value: /var/run/postgresql}
+            - {name: POSTGRES_DB, value: preview}
+            - {name: POSTGRES_USER, value: preview}
+            - {name: POSTGRES_PASSWORD, value: disposable-loopback-only}
+          startupProbe:
+            exec: {command: [pg_isready, -h, "127.0.0.1", -U, preview, -d, preview]}
+            periodSeconds: 2
+            failureThreshold: 40
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {cpu: 400m, memory: 512Mi}
+          volumeMounts:
+            - {name: database, mountPath: /var/lib/postgresql/data}
+            - {name: pg-tmp, mountPath: /var/run/postgresql}
+      containers:
+        - name: game
+          image: cr.selcloud.ru/aof-registry/aof-agent-preview-runner@{{ .Values.runner }}
+          securityContext: {<<: *locked, runAsUser: 1000}
+          env:
+            - &uid {name: POD_UID, valueFrom: {fieldRef: {fieldPath: metadata.uid}}}
+            - {name: SPRING_PROFILES_ACTIVE, value: dev}
+            - {name: SERVER_ADDRESS, value: "127.0.0.1"}
+            - {name: SERVER_PORT, value: "8888"}
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://127.0.0.1:5432/preview"}
+            - {name: SPRING_DATASOURCE_USERNAME, value: preview}
+            - {name: SPRING_DATASOURCE_PASSWORD, value: disposable-loopback-only}
+            - {name: SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE, value: "10"}
+            - {name: SPRING_DATASOURCE_HIKARI_MINIMUMIDLE, value: "2"}
+            - {name: SPRING_MAIL_HOST, value: "127.0.0.1"}
+            {{- range $env := list "RU" "FOREIGN" "TEST" }}
+            - {name: APP_ROUTING_{{ $env }}APIBASEURL, value: "http://localhost:8080"}
+            - {name: APP_ROUTING_{{ $env }}FRONTBASEURL, value: "http://localhost:8080"}
+            {{- end }}
+          readinessProbe:
+            tcpSocket: {port: 9190}
+            timeoutSeconds: 2
+            periodSeconds: 10
+            failureThreshold: 90
+          resources:
+            requests: {cpu: 375m, memory: 6656Mi, ephemeral-storage: 1Gi}
+            limits: {cpu: 1500m, memory: 7984Mi, ephemeral-storage: 2Gi}
+          volumeMounts:
+            - {name: source, mountPath: /app}
+            - {name: game-tmp, mountPath: /tmp}
+            - {name: logs, mountPath: /opt/tomcat/logs}
+            - {name: cache, mountPath: /cache/front/node_modules/.cache}
+        - name: browser
+          image: cr.selcloud.ru/aof-registry/aof-agent-preview-browser@{{ .Values.browser }}
+          # Chromium creates its own user, PID and network namespaces.
+          securityContext:
+            <<: *locked
+            runAsUser: 1000
+            seccompProfile: {type: Unconfined}
+          env:
+            - *uid
+            - {name: AOF_BROWSER_BIND, value: "0.0.0.0"}
+          readinessProbe:
+            tcpSocket: {port: 9180}
+            periodSeconds: 4
+          resources:
+            requests: {cpu: 100m, memory: 768Mi}
+            limits: {cpu: "1", memory: 1700Mi}
+          volumeMounts:
+            - {name: browser-tmp, mountPath: /tmp}
+      volumes:
+        - {name: source, emptyDir: {medium: Memory, sizeLimit: 4608Mi}}
+        {{- range $volume := list "database" "pg-tmp" "game-tmp" "logs" "cache" "browser-tmp" }}
+        - {name: {{ $volume }}, emptyDir: {sizeLimit: 512Mi}}
+        {{- end }}
