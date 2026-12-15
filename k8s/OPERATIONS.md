@@ -488,6 +488,13 @@ text as the Android build). Keep values out of Git, Helm values and logs.
 After a rotation restart the test backend while the shared deployment lock is
 idle, then confirm readiness and make a license-tester purchase using a test card.
 
+For Apple in-app purchases, provision `aof-apple-iap` in `aof-release` before
+deployment. The `tstRel` backend reads `APP_APPLE_IAP_ISSUER_ID`,
+`APP_APPLE_IAP_KEY_ID` and `APP_APPLE_IAP_PRIVATE_KEY` from the corresponding
+Secret keys. Keep values out of Git, Helm values and logs. After rotating the
+keys, restart the test backend while the shared deployment lock is idle and
+verify that a sandbox purchase credits the character once.
+
 Run script regression checks with
 `python3 -m unittest discover -s modules/jenkins/tests -v` (requires Bash and jq).
 The console helper's source, build instructions, and test are in
@@ -512,6 +519,62 @@ flowchart LR
   image --> helm[Helm upgrade aof-back]
   helm --> ns[aof-dev / aof-feature / aof-release]
 ```
+
+### RU release test payments through Robokassa
+
+With AOF-3654, the server creates an order before the game opens Robokassa
+checkout. Test this flow in the Google Play build of the game on RU release
+(`release.zazer.fun`) with the Google Play country set to `RU`. The in-game
+bank in a browser on RU release uses a payment stub. Production web payments
+keep their existing checkout flow.
+
+Only `aof-release` with the `tstRel` profile receives the three optional
+[Secret references](https://kubernetes.io/docs/concepts/configuration/secret/#optional-secrets)
+from `aof-robokassa-test` in that namespace. Provision the Secret through the
+administrator's secure channel. Use two distinct **test** passwords. Never
+use production passwords on RU release.
+
+| Key | Source |
+| --- | --- |
+| `ROBOKASSA_TEST_MERCHANT_ID` | Merchant login for the shop used for RU testing |
+| `ROBOKASSA_TEST_PASS1` | Test password 1 for payment requests |
+| `ROBOKASSA_TEST_PASS2` | Test password 2 for payment notifications |
+
+Keep values out of Git, OpenTofu state, Jenkins parameters and logs. The backend
+can start without this Secret, but Robokassa checkout requires all three keys.
+
+Check payment notification routing before testing.
+
+- For a dedicated test shop, verify that Robokassa sends a POST request to the
+  Result URL `https://release.zazer.fun/api/robokassa/result`.
+- For a shared shop, **leave the production Result URL unchanged**. Verify that
+  each notification reaches the server that created the order, including RU
+  release for test orders. If routing cannot guarantee this, use a dedicated
+  test shop.
+
+1. With backend jobs idle, review the plan in `k8s/selectel` and apply the Jenkins
+   module update to publish the versioned backend tools and job definitions.
+2. Run `aof-back-release` with the AOF-3654 backend from `test`. Repeat this
+   deployment after creating or rotating the Secret so the new pod
+   [loads the updated environment](https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/#define-container-environment-variables-using-secret-data).
+3. Confirm readiness and check the profile and non-empty variables without
+   printing their contents. An exit code of zero confirms presence only.
+
+```bash
+kubectl -n aof-release rollout status deployment/aof-back --timeout=15m &&
+kubectl -n aof-release exec deployment/aof-back -c aof-back -- sh -ec '
+  test "$SPRING_PROFILES_ACTIVE" = tstRel
+  test -n "$ROBOKASSA_TEST_MERCHANT_ID"
+  test -n "$ROBOKASSA_TEST_PASS1"
+  test -n "$ROBOKASSA_TEST_PASS2"
+  test "$ROBOKASSA_TEST_PASS1" != "$ROBOKASSA_TEST_PASS2"
+'
+```
+
+Open the bank in the Google Play build on RU release and select an item priced
+in rubles. Confirm the merchant and test mode before simulating a payment.
+Reopen the game and verify that the original character received the purchase
+exactly once.
 
 ## Resource Pressure
 

@@ -70,6 +70,25 @@ if [ "$NAMESPACE" = aof-release ] && [ "$SPRING_PROFILE" = tstRel ]; then
         key: $key
 EOF
   done
+  for key in APP_APPLE_IAP_ISSUER_ID APP_APPLE_IAP_KEY_ID APP_APPLE_IAP_PRIVATE_KEY; do
+    cat <<EOF
+  - name: $key
+    valueFrom:
+      secretKeyRef:
+        name: aof-apple-iap
+        key: $key
+EOF
+  done
+  for key in ROBOKASSA_TEST_MERCHANT_ID ROBOKASSA_TEST_PASS1 ROBOKASSA_TEST_PASS2; do
+    cat <<EOF
+  - name: $key
+    valueFrom:
+      secretKeyRef:
+        name: aof-robokassa-test
+        key: $key
+        optional: true
+EOF
+  done
 elif [ -n "${BACKEND_JAVA_OPTIONS:-}" ]; then
   echo 'extraEnv:'
 fi
