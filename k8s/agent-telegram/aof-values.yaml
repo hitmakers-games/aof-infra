@@ -4,6 +4,8 @@ image:
 imagePullSecrets:
   - name: selectel-registry
 secretName: aof-agent-telegram
+groupIds:
+  - "-5368048334" # Разработка
 proxyUrl: http://aof-agent-vpn.aof-agent-network.svc.cluster.local:8888
 storageClassName: fast.ru-7
 storageSize: 1Gi
