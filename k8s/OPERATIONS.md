@@ -488,6 +488,13 @@ text as the Android build). Keep values out of Git, Helm values and logs.
 After a rotation restart the test backend while the shared deployment lock is
 idle, then confirm readiness and make a license-tester purchase using a test card.
 
+For Apple in-app purchases, provision `aof-apple-iap` in `aof-release` before
+deployment. The `tstRel` backend reads `APP_APPLE_IAP_ISSUER_ID`,
+`APP_APPLE_IAP_KEY_ID` and `APP_APPLE_IAP_PRIVATE_KEY` from the corresponding
+Secret keys. Keep values out of Git, Helm values and logs. After rotating the
+keys, restart the test backend while the shared deployment lock is idle and
+verify that a sandbox purchase credits the character once.
+
 Run script regression checks with
 `python3 -m unittest discover -s modules/jenkins/tests -v` (requires Bash and jq).
 The console helper's source, build instructions, and test are in

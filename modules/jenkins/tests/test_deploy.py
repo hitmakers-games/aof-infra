@@ -65,29 +65,38 @@ class DeploymentTests(unittest.TestCase):
   for k in ['NAMESPACE','RELEASE_NAME','DB_CLUSTER','IMAGE_REPOSITORY','IMAGE_TAG','ADMIN_PVC','SPRING_PROFILE','BACKEND_MEMORY_REQUEST','BACKEND_MEMORY_LIMIT','STARTUP_FAILURE_THRESHOLD','HOST','LEGACY_HOST','TLS_SECRET','LEGACY_TLS_SECRET']:self.env[k]='test'
  def tearDown(self):self.temp.cleanup()
  def test_payment_secrets_are_limited_to_release_and_preserve_java_options(self):
-  keys=('ROBOKASSA_TEST_MERCHANT_ID','ROBOKASSA_TEST_PASS1','ROBOKASSA_TEST_PASS2')
+  secrets={
+   'aof-play-purchases':('APP_PLAYMARKET_PURCHASE_SECRET','APP_PLAYMARKET_PACKAGE_NAME','APP_PLAYMARKET_SERVICE_ACCOUNT_JSON'),
+   'aof-apple-iap':('APP_APPLE_IAP_ISSUER_ID','APP_APPLE_IAP_KEY_ID','APP_APPLE_IAP_PRIVATE_KEY'),
+   'aof-robokassa-test':('ROBOKASSA_TEST_MERCHANT_ID','ROBOKASSA_TEST_PASS1','ROBOKASSA_TEST_PASS2'),
+  }
   for ns,profile,enabled in [('aof-release','tstRel',True),('aof-dev','tstDev',False),
                           ('aof-feature','tstFea',False),('aof-release','tstDev',False),
                           ('aof-dev','tstRel',False),('aof-release','tstEn',False)]:
    for options in ['', '-Xss64m']:
     with self.subTest(ns=ns,profile=profile,options=options):
      env=dict(self.env,NAMESPACE=ns,SPRING_PROFILE=profile,BACKEND_JAVA_OPTIONS=options,
-              DB_SECRET='db',IMAGE_DIGEST='sha256:'+'1'*64,APP_PLAYMARKET_PURCHASE_SECRET='never-render-this')
-     env.update(dict.fromkeys(keys,'never-render-this'))
-     values=subprocess.check_output(['bash',str(TOOLS/'values.sh')],env=env,text=True)
-     self.assertNotIn('never-render-this',values)
+              DB_SECRET='db',IMAGE_DIGEST='sha256:'+'1'*64)
+     for keys in secrets.values():
+      env.update(dict.fromkeys(keys,'never-render-this'))
+     result=subprocess.run(['bash',str(TOOLS/'values.sh')],env=env,text=True,capture_output=True,check=True)
+     values=result.stdout
+     self.assertNotIn('never-render-this',values+result.stderr)
      self.assertEqual(values.count('extraEnv:'),int(enabled or bool(options)))
-     self.assertEqual(values.count('name: JDK_JAVA_OPTIONS'),int(bool(options)))
-     self.assertEqual(values.count('name: aof-play-purchases'),3 if enabled else 0)
-     for key in ['PURCHASE_SECRET','PACKAGE_NAME','SERVICE_ACCOUNT_JSON']:
-      self.assertEqual(values.count('name: APP_PLAYMARKET_'+key),int(enabled))
-      self.assertEqual(values.count('key: APP_PLAYMARKET_'+key),int(enabled))
-     self.assertEqual(values.count('aof-robokassa-test'),len(keys) if enabled else 0)
-     self.assertEqual(values.count('ROBOKASSA_TEST_'),2*len(keys) if enabled else 0)
-     for key in keys:
-      ref=(f'  - name: {key}\n    valueFrom:\n      secretKeyRef:\n'
-           f'        name: aof-robokassa-test\n        key: {key}\n        optional: true\n')
-      self.assertEqual(values.count(ref),int(enabled))
+     expected=[]
+     for secret,keys in secrets.items():
+      self.assertEqual(values.count(secret),len(keys) if enabled else 0)
+      for key in keys:
+       self.assertEqual(values.count(key),2 if enabled else 0)
+       if enabled:
+        ref=(f'{key}\n    valueFrom:\n      secretKeyRef:\n'
+             f'        name: {secret}\n        key: {key}\n')
+        if secret=='aof-robokassa-test':ref+='        optional: true\n'
+        expected.append(ref)
+     if options:expected.append(f'JDK_JAVA_OPTIONS\n    value: "{options}"\n')
+     actual=values.partition('extraEnv:\n')[2].split('  - name: ')
+     self.assertEqual(actual[0],'')
+     self.assertCountEqual(actual[1:],expected)
  def run_case(self,scenario):
   self.env['SCENARIO']=scenario
   return subprocess.run(['bash',str(TOOLS/'deploy.sh')],env=self.env,capture_output=True,text=True,timeout=20)
