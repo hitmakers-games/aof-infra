@@ -515,21 +515,35 @@ flowchart LR
 
 ### RU release test payments through Robokassa
 
+With AOF-3654, the server creates an order before the game opens Robokassa
+checkout. Test this flow in the Google Play build of the game on RU release
+(`release.zazer.fun`) with the Google Play country set to `RU`. The in-game
+bank in a browser on RU release uses a payment stub. Production web payments
+keep their existing checkout flow.
+
 Only `aof-release` with the `tstRel` profile receives the three optional
 [Secret references](https://kubernetes.io/docs/concepts/configuration/secret/#optional-secrets)
 from `aof-robokassa-test` in that namespace. Provision the Secret through the
-administrator's secure channel with these keys, using the RU **test** shop only.
+administrator's secure channel. Use two distinct **test** passwords. Never
+use production passwords on RU release.
 
 | Key | Source |
 | --- | --- |
-| `ROBOKASSA_TEST_MERCHANT_ID` | Merchant login for the RU test shop |
+| `ROBOKASSA_TEST_MERCHANT_ID` | Merchant login for the shop used for RU testing |
 | `ROBOKASSA_TEST_PASS1` | Test password 1 for payment requests |
 | `ROBOKASSA_TEST_PASS2` | Test password 2 for payment notifications |
 
 Keep values out of Git, OpenTofu state, Jenkins parameters and logs. The backend
-can start without this Secret. With AOF-3654, a missing key disables Robokassa
-checkout on this stand. Verify the shop's test ResultURL uses POST to
-`https://release.zazer.fun/api/robokassa/result` before testing.
+can start without this Secret, but Robokassa checkout requires all three keys.
+
+Check payment notification routing before testing.
+
+- For a dedicated test shop, verify that Robokassa sends a POST request to the
+  Result URL `https://release.zazer.fun/api/robokassa/result`.
+- For a shared shop, **leave the production Result URL unchanged**. Verify that
+  each notification reaches the server that created the order, including RU
+  release for test orders. If routing cannot guarantee this, use a dedicated
+  test shop.
 
 1. With backend jobs idle, review the plan in `k8s/selectel` and apply the Jenkins
    module update to publish the versioned backend tools and job definitions.
@@ -550,9 +564,10 @@ kubectl -n aof-release exec deployment/aof-back -c aof-back -- sh -ec '
 '
 ```
 
-Open checkout from the RU test game. Confirm the test shop and test mode before
-continuing. Use only a simulated payment and verify one credit to the original
-character after re-entry.
+Open the bank in the Google Play build on RU release and select an item priced
+in rubles. Confirm the merchant and test mode before simulating a payment.
+Reopen the game and verify that the original character received the purchase
+exactly once.
 
 ## Resource Pressure
 
