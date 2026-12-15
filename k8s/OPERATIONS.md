@@ -513,6 +513,47 @@ flowchart LR
   helm --> ns[aof-dev / aof-feature / aof-release]
 ```
 
+### RU release test payments through Robokassa
+
+Only `aof-release` with the `tstRel` profile receives the three optional
+[Secret references](https://kubernetes.io/docs/concepts/configuration/secret/#optional-secrets)
+from `aof-robokassa-test` in that namespace. Provision the Secret through the
+administrator's secure channel with these keys, using the RU **test** shop only.
+
+| Key | Source |
+| --- | --- |
+| `ROBOKASSA_TEST_MERCHANT_ID` | Merchant login for the RU test shop |
+| `ROBOKASSA_TEST_PASS1` | Test password 1 for payment requests |
+| `ROBOKASSA_TEST_PASS2` | Test password 2 for payment notifications |
+
+Keep values out of Git, OpenTofu state, Jenkins parameters and logs. The backend
+can start without this Secret. With AOF-3654, a missing key disables Robokassa
+checkout on this stand. Verify the shop's test ResultURL uses POST to
+`https://release.zazer.fun/api/robokassa/result` before testing.
+
+1. With backend jobs idle, review the plan in `k8s/selectel` and apply the Jenkins
+   module update to publish the versioned backend tools and job definitions.
+2. Run `aof-back-release` with the AOF-3654 backend from `test`. Repeat this
+   deployment after creating or rotating the Secret so the new pod
+   [loads the updated environment](https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/#define-container-environment-variables-using-secret-data).
+3. Confirm readiness and check the profile and non-empty variables without
+   printing their contents. An exit code of zero confirms presence only.
+
+```bash
+kubectl -n aof-release rollout status deployment/aof-back --timeout=15m &&
+kubectl -n aof-release exec deployment/aof-back -c aof-back -- sh -ec '
+  test "$SPRING_PROFILES_ACTIVE" = tstRel
+  test -n "$ROBOKASSA_TEST_MERCHANT_ID"
+  test -n "$ROBOKASSA_TEST_PASS1"
+  test -n "$ROBOKASSA_TEST_PASS2"
+  test "$ROBOKASSA_TEST_PASS1" != "$ROBOKASSA_TEST_PASS2"
+'
+```
+
+Open checkout from the RU test game. Confirm the test shop and test mode before
+continuing. Use only a simulated payment and verify one credit to the original
+character after re-entry.
+
 ## Resource Pressure
 
 Check pod requests, limits, and actual usage:
