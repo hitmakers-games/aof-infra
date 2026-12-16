@@ -331,7 +331,19 @@ spec:
           persistentVolumeClaim:
             claimName: {{ required "engine.stateClaim must belong to this bot" .Values.engine.stateClaim }}
         - name: engine-tmp
-          emptyDir: {}
+          {{- if .Values.engine.tmpStorageClass }}
+          ephemeral:
+            volumeClaimTemplate:
+              spec:
+                accessModes: ["ReadWriteOnce"]
+                storageClassName: {{ .Values.engine.tmpStorageClass | quote }}
+                resources:
+                  requests:
+                    storage: {{ .Values.engine.tmpStorageSize | quote }}
+          {{- else }}
+          emptyDir:
+            sizeLimit: 256Mi
+          {{- end }}
         - name: engine-workspace
           {{- if .Values.engine.workspaceClaim }}
           persistentVolumeClaim:

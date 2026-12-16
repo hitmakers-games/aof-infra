@@ -24,8 +24,8 @@ resource "kubernetes_resource_quota_v1" "agent" {
       "requests.memory"      = "4Gi"
       "limits.cpu"           = "5"
       "limits.memory"        = "7Gi"
-      "requests.storage"     = "44Gi"
-      persistentvolumeclaims = "5"
+      "requests.storage"     = "76Gi"
+      persistentvolumeclaims = "7"
     }
   }
 }

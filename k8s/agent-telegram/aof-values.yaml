@@ -13,6 +13,7 @@ engine:
   enabled: true
   repository: cr.selcloud.ru/aof-registry/aof-agent-worker
   digest: sha256:eb644fa36c102e51e8cfc987a5d7925837020b6ee8651f3809703a1af0900752
+  tmpStorageClass: fast.ru-7a
   stateClaim: aof-agent-worker-state
   workspaceClaim: aof-agent-workspace
 observer:

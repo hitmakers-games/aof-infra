@@ -2,4 +2,4 @@ apiVersion: v2
 name: aof-agent-telegram
 description: Private Telegram gateway with an independently configured conversation worker
 type: application
-version: 0.2.1
+version: 0.2.2
