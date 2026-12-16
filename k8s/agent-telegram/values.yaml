@@ -11,6 +11,7 @@ externalEngine: false
 # Selected Telegram groups, e.g. [-1000000000001]. Private conversations only by default.
 groupIds: []
 engine:
+  # Temporary build files share available node storage without a per-volume cap.
   enabled: false
   repository: ""
   digest: ""

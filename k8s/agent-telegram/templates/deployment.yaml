@@ -331,8 +331,7 @@ spec:
           persistentVolumeClaim:
             claimName: {{ required "engine.stateClaim must belong to this bot" .Values.engine.stateClaim }}
         - name: engine-tmp
-          emptyDir:
-            sizeLimit: 256Mi
+          emptyDir: {}
         - name: engine-workspace
           {{- if .Values.engine.workspaceClaim }}
           persistentVolumeClaim:
