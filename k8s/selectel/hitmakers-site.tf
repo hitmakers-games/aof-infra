@@ -23,19 +23,19 @@ resource "kubernetes_secret_v1" "site_registry" {
 # Adopt the immutable page published while the state backend was unavailable.
 import {
   for_each = var.public_sites_enabled && local.site_home_override ? { homepage = 0 } : {}
-  to       = kubernetes_config_map_v1.site_home_64d19f3[each.value]
-  id       = "public-sites/hitmakers-home-64d19f3"
+  to       = kubernetes_config_map_v1.site_home_31c8e0b[each.value]
+  id       = "public-sites/hitmakers-home-31c8e0b"
 }
 
-resource "kubernetes_config_map_v1" "site_home_64d19f3" {
+resource "kubernetes_config_map_v1" "site_home_31c8e0b" {
   count = var.public_sites_enabled && local.site_home_override ? 1 : 0
   metadata {
-    name      = "hitmakers-home-64d19f3"
+    name      = "hitmakers-home-31c8e0b"
     namespace = kubernetes_namespace.public_sites[0].metadata[0].name
   }
   immutable   = true
-  data        = { "index.html" = file("${path.module}/hitmakers-home-64d19f3.html") }
-  binary_data = { "index.html.gz" = base64gzip(file("${path.module}/hitmakers-home-64d19f3.html")) }
+  data        = { "index.html" = file("${path.module}/hitmakers-home-31c8e0b.html") }
+  binary_data = { "index.html.gz" = base64gzip(file("${path.module}/hitmakers-home-31c8e0b.html")) }
 }
 
 resource "kubernetes_deployment_v1" "hitmakers_site" {
@@ -59,7 +59,7 @@ resource "kubernetes_deployment_v1" "hitmakers_site" {
           name = kubernetes_secret_v1.site_registry[0].metadata[0].name
         }
         dynamic "volume" {
-          for_each = kubernetes_config_map_v1.site_home_64d19f3
+          for_each = kubernetes_config_map_v1.site_home_31c8e0b
           content {
             name = "homepage"
             config_map {
