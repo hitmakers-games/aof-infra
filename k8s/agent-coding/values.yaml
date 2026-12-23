@@ -10,6 +10,9 @@ gameRunner: true
 # Set only with authenticated per-attempt game routes and browser services in aof-previews.
 previewDomain: ""
 workspaceClaim: aof-agent-workspace
+# Generic ephemeral volume owned by the pod, including across worker restarts.
+tmpStorageClass: fast.ru-7a
+tmpStorageSize: 16Gi
 stateClaim: aof-agent-worker-state
 githubSecret: aof-agent-github
 executorSecret: aof-agent-coding-rpc

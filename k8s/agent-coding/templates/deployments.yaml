@@ -149,6 +149,12 @@ spec:
                     - key: ca.crt
                       path: ca.crt
         - name: tmp
-          emptyDir:
-            sizeLimit: 512Mi
+          ephemeral:
+            volumeClaimTemplate:
+              spec:
+                accessModes: ["ReadWriteOnce"]
+                storageClassName: {{ required "tmpStorageClass required" $.Values.tmpStorageClass | quote }}
+                resources:
+                  requests:
+                    storage: {{ required "tmpStorageSize required" $.Values.tmpStorageSize | quote }}
 {{- end }}
