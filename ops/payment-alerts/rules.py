@@ -97,9 +97,13 @@ def query(ref, uid, kind, seconds, **model):
 def rule(world, signal, active=False):
     expr = expression(world, signal)
     check = "$A < 1" if signal.key == "telemetry" else f"$A >= {signal.minimum}"
+    return build_rule(world, signal, expr, check, GROUP, active)
+
+
+def build_rule(world, signal, expr, check, group_name, active=False):
     return {
         "uid": f"pay-{world.lower()}-{signal.key}", "title": f"Payments {world} {signal.key}",
-        "folderUID": FOLDER, "ruleGroup": GROUP, "isPaused": not active,
+        "folderUID": FOLDER, "ruleGroup": group_name, "isPaused": not active,
         "condition": "B", "for": "0s", "keep_firing_for": signal.hold,
         "noDataState": "NoData", "execErrState": "Error",
         "data": [
