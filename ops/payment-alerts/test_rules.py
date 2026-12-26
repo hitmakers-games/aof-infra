@@ -23,7 +23,7 @@ class PaymentAlerts(unittest.TestCase):
             for world in WORLDS:
                 self.assertEqual(matches(line, world), {"play-config"})
         for r in group()["rules"]:
-            if r["labels"]["cause"] in {"play-config", "rustore-config"}:
+            if r["labels"]["cause"] in {"play-config", "rustore-config", "rustore-refund"}:
                 self.assertEqual(r["keep_firing_for"], "65m")
 
     def test_expected_rejections(self):
@@ -56,7 +56,8 @@ class PaymentAlerts(unittest.TestCase):
             "Robokassa delivery failed type=": "robokassa-delivery",
             "Robokassa rejected status=503 reason=missing shop credentials": "robokassa-config",
             "RuStore Public API key is not configured": "rustore-config",
-            "RuStore refund pull failed": "rustore-api",
+            "RuStore invoice was not confirmed": "rustore-api",
+            "RuStore refund pull failed": "rustore-refund",
         }
         for line, cause in cases.items():
             for world in WORLDS:
@@ -69,7 +70,7 @@ class PaymentAlerts(unittest.TestCase):
         self.assertEqual(payload["title"], GROUP)
         self.assertEqual(payload["interval"], 60)
         rules = payload["rules"]
-        self.assertEqual(len({r["uid"] for r in rules}), 24)
+        self.assertEqual(len({r["uid"] for r in rules}), 25)
         self.assertTrue(all(not r["isPaused"] for r in group(True)["rules"]))
         for r in rules:
             self.assertTrue(r["isPaused"])

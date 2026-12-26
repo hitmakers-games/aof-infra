@@ -62,9 +62,10 @@ SIGNALS = (
     Signal("rustore-config", "P1", "RuStore не настроен. Проверить доступ к Public API.",
            "RuStore Public API key is not (set|configured)|RuStore purchase refused: Public API key is not configured",
            worlds=("RU",), hold="65m"),
-    Signal("rustore-api", "P2", "Сбой проверки покупки или возвратов RuStore.",
-           "RuStore invoice was not confirmed|RuStore refund pull failed|RuStore refund recorded without a player",
-           worlds=("RU",)),
+    Signal("rustore-api", "P2", "Не удалось проверить покупку RuStore.",
+           "RuStore invoice was not confirmed", worlds=("RU",)),
+    Signal("rustore-refund", "P2", "Сбой обработки возвратов RuStore. Проверить часовой опрос и списание наград.",
+           "RuStore refund pull failed|RuStore refund recorded without a player", worlds=("RU",), hold="65m"),
     Signal("telemetry", "P2", "Нет логов Tomcat за 10 минут. Проверить сервер, Alloy и Loki.",
            "", minutes=10),
 )
