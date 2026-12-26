@@ -99,7 +99,7 @@ def rule(world, signal, active=False):
     return {
         "uid": f"pay-{world.lower()}-{signal.key}", "title": f"Payments {world} {signal.key}",
         "folderUID": FOLDER, "ruleGroup": GROUP, "isPaused": not active,
-        "condition": "B", "for": "0s", "keepFiringFor": signal.hold,
+        "condition": "B", "for": "0s", "keep_firing_for": signal.hold,
         "noDataState": "NoData", "execErrState": "Error",
         "data": [
             query("A", LOKI, "loki", signal.minutes * 60, expr=expr, queryType="instant", instant=True),
@@ -115,7 +115,7 @@ def rule(world, signal, active=False):
 
 
 def group(active=False):
-    return {"name": GROUP, "folderUid": FOLDER, "interval": 60,
+    return {"title": GROUP, "folderUid": FOLDER, "interval": 60,
             "rules": [rule(world, signal, active) for signal in SIGNALS for world in signal.worlds]}
 
 

@@ -24,7 +24,7 @@ class PaymentAlerts(unittest.TestCase):
                 self.assertEqual(matches(line, world), {"play-config"})
         for r in group()["rules"]:
             if r["labels"]["cause"] in {"play-config", "rustore-config"}:
-                self.assertEqual(r["keepFiringFor"], "65m")
+                self.assertEqual(r["keep_firing_for"], "65m")
 
     def test_expected_rejections(self):
         for line in [
@@ -66,6 +66,7 @@ class PaymentAlerts(unittest.TestCase):
 
     def test_payload_and_diagnostics(self):
         payload = group()
+        self.assertEqual(payload["title"], GROUP)
         self.assertEqual(payload["interval"], 60)
         rules = payload["rules"]
         self.assertEqual(len({r["uid"] for r in rules}), 24)
