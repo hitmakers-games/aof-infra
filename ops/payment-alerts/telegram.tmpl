@@ -1,0 +1,8 @@
+{{- if or (eq .CommonLabels.alertname "DatasourceError") (eq .CommonLabels.alertname "DatasourceNoData") -}}
+{{ if eq .Status "firing" }}P2 · Не удаётся проверить платежи в Grafana{{ else }}Grafana снова вычисляет правила платежей{{ end }}
+<a href="https://grafana.k8s.zazer.fun/alerting/list">Правила Grafana</a>
+{{- else -}}
+{{ .CommonLabels.world }} · {{ .CommonLabels.severity }} · {{ .CommonLabels.cause }}
+{{ if eq .Status "firing" }}{{ .CommonAnnotations.summary }}{{ else if eq .CommonLabels.cause "telemetry" }}Логи Tomcat снова поступают.{{ else }}Сигнал больше не активен. Проверьте восстановление и выдачу отдельно.{{ end }}
+<a href="{{ .CommonAnnotations.runbook_url | html }}">Диагностика в Grafana</a>
+{{- end }}
