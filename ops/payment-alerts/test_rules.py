@@ -65,6 +65,15 @@ class PaymentAlerts(unittest.TestCase):
                         or world == "EN" and cause.startswith(("robokassa", "rustore")))
                 self.assertEqual(matches(line, world), set() if skip else {cause})
 
+    def test_rustore_verification_window_is_independent_of_refunds(self):
+        rules = {r["uid"]: r for r in group(True)["rules"]}
+        for key, minutes, minimum in [("api", 15, 3), ("refund", 5, 1)]:
+            self.assertNotIn("pay-en-rustore-" + key, rules)
+            a, b = rules["pay-ru-rustore-" + key]["data"]
+            self.assertIn(f"[{minutes}m]", a["model"]["expr"])
+            self.assertEqual(a["relativeTimeRange"]["from"], minutes * 60)
+            self.assertEqual(b["model"]["expression"], f"$A >= {minimum}")
+
     def test_payload_and_diagnostics(self):
         payload = group()
         self.assertEqual(payload["title"], GROUP)
@@ -83,7 +92,7 @@ class PaymentAlerts(unittest.TestCase):
             self.assertIn('{env="' + WORLDS[world] + '",service="tomcat"}', expr)
             self.assertTrue(expr.endswith("or vector(0)"))
             self.assertEqual(a["datasourceUid"], LOKI)
-            expected = {"telemetry": "$A < 1", "play-consume": "$A >= 2"}
+            expected = {"telemetry": "$A < 1", "play-consume": "$A >= 2", "rustore-api": "$A >= 3"}
             self.assertEqual(b["model"]["expression"], expected.get(r["labels"]["cause"], "$A >= 1"))
             link = urlparse(r["annotations"]["runbook_url"])
             self.assertEqual(link.hostname, "grafana.k8s.zazer.fun")
