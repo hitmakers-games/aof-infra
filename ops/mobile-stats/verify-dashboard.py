@@ -10,6 +10,7 @@ print("BEGIN READ ONLY;")
 for language, labels in languages.items():
     assert labels.keys() == languages["ru"].keys()
     dashboard = json.loads(subprocess.check_output([sys.executable, "dashboard.py", "--lang", language]))
+    assert dashboard["refresh"] == "15m"
     assert len(dashboard["panels"]) == 18
     for panel in dashboard["panels"]:
         for target in panel["targets"]:

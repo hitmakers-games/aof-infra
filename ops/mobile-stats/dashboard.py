@@ -62,7 +62,7 @@ stat = dict(reduceOptions=dict(values=False, calcs=["last"], fields="/.*/"), tex
             colorMode="value", graphMode="none", justifyMode="center", orientation="horizontal")
 panel("stat", "", (0, 0, 24, 2), f"""
 SELECT CASE WHEN max(captured) IS NULL THEN {literal('missing')}
-            WHEN min(captured) < now()-interval '12 minutes' THEN {literal('stale')}
+            WHEN bool_or(stale) THEN {literal('stale')}
             ELSE {literal('today')} || '  ·  ' || to_char(min(captured) AT TIME ZONE 'Europe/Moscow','DD.MM  HH24:MI') || ' MSK' END
        || CASE WHEN EXISTS (SELECT 1 {SELECTED} AND NOT aligned) THEN '  ·  ' || {literal('local')} ELSE '' END AS status
 {CURRENT}""", "none", dict(stat, text=dict(valueSize=16), reduceOptions=dict(values=True, fields="/.*/", calcs=[])), color="text")
@@ -113,7 +113,7 @@ for index, (key, label, unit) in enumerate([("dau", "DAU", "none"), ("gross", te
               WHERE {RANGE} AND app={APP} AND world<>'ALL' AND ({WORLD}='ALL' OR world={WORLD}) ORDER BY 1,3""", unit)
 
 dashboard = dict(uid="aof-mobile", title="Mirrorland · " + text["mobile"], tags=["Mirrorland", "mobile"],
-                 schemaVersion=39, timezone="Europe/Moscow", refresh="5m", editable=False,
+                 schemaVersion=39, timezone="Europe/Moscow", refresh="15m", editable=False,
                  time={"from": "now-29d/d", "to": "now"}, panels=panels,
                  templating={"list": [
                      variable("world", text["world"], {"ALL": "RU + EN", "RU": "RU", "EN": "EN"}),

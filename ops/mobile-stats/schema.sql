@@ -18,6 +18,12 @@ CREATE TABLE IF NOT EXISTS mobile.checkpoint (
     PRIMARY KEY(world,day,app,slot)
 );
 
+-- Use the same Moscow quarter-hour for capturing today's data and finding yesterday's sample.
+CREATE OR REPLACE FUNCTION mobile.quarter_slot(ts timestamptz) RETURNS integer
+LANGUAGE sql IMMUTABLE STRICT AS $$
+    SELECT floor(extract(epoch FROM (ts AT TIME ZONE 'Europe/Moscow')::time) / 900)::integer
+$$;
+
 -- Ratios must be derived after pooling the two worlds. Omit combined rows when a world is absent.
 CREATE OR REPLACE VIEW mobile.report AS
 WITH rollup AS (
@@ -36,7 +42,7 @@ WITH rollup AS (
            CASE WHEN count(c.payers)=count(*) THEN sum(c.payers) END AS prev_payers
       FROM mobile.daily d
       LEFT JOIN mobile.checkpoint c ON c.world=d.world AND c.app=d.app AND c.day=d.day-1
-           AND c.slot=floor(extract(epoch FROM (d.captured AT TIME ZONE 'Europe/Moscow')::time)/300)
+           AND c.slot=mobile.quarter_slot(d.captured)
            AND d.day=(d.captured AT TIME ZONE 'Europe/Moscow')::date
      GROUP BY GROUPING SETS ((d.day,d.app,d.world),(d.day,d.app))
     HAVING grouping(d.world)=0 OR count(*)=2
@@ -46,6 +52,7 @@ SELECT world, day, app, captured, aligned, dau, newcomers, mau, month_new, gross
        round(100.0*active_payers/nullif(dau,0),2) AS conversion,
        round(100.0*r1/nullif(cohort,0),2) AS r1, round(100.0*r2/nullif(cohort,0),2) AS r2,
        round(100.0*r7/nullif(cohort,0),2) AS r7, round(100.0*r30/nullif(cohort,0),2) AS r30,
-       round(revenue30/nullif(cohort,0),2) AS ltv30, prev_dau, prev_newcomers, prev_gross, prev_payers
+       round(revenue30/nullif(cohort,0),2) AS ltv30, prev_dau, prev_newcomers, prev_gross, prev_payers,
+       captured < now() - interval '32 minutes' AS stale
   FROM rollup;
 COMMIT;
