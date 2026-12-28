@@ -1,3 +1,10 @@
+-- Before the EN release, no game schema changes are necessary. The second branch
+-- below is empty for RU and for EN with aligned_from=infinity.
+\if :{?legacy_days}
+\set msk_table play_platform_day
+\else
+\set msk_table play_platform_msk
+\endif
 -- Local game database, read-only. Only aggregate values leave the host.
 -- All date upper bounds are exclusive. Capture the old local-day series only before cutover.
 COPY (
@@ -21,7 +28,7 @@ WITH params AS (
        AND (world='RU' OR activity_day < aligned_from)
     UNION ALL
     SELECT activity_day, player_id, platform, event
-      FROM play_platform_msk, period
+      FROM :"msk_table", period
      WHERE world='EN' AND platform IN ('ANDROID','IOS','RUSTORE')
        AND activity_day BETWEEN greatest(aligned_from,month_start) AND last_day
 ), grid AS (
@@ -85,7 +92,7 @@ WITH params AS (
            WHERE s.day+age<s.today AND (s.world='RU' OR s.day+age<s.aligned_from)
              AND p.activity_day=s.day+age AND p.player_id=s.player_id AND p.confirmed AND p.event='PLAY'
           UNION ALL
-          SELECT 1 FROM play_platform_msk p
+          SELECT 1 FROM :"msk_table" p
            WHERE s.day+age<s.today AND s.world='EN' AND s.day+age>=s.aligned_from
              AND p.activity_day=s.day+age AND p.player_id=s.player_id AND p.event='PLAY'
           LIMIT 1

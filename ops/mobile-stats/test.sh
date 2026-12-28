@@ -11,7 +11,7 @@ for attempt in $(seq 1 30); do
     sleep 1
 done
 docker exec "$name" psql -U postgres -v ON_ERROR_STOP=1 -f /opt/mobile/schema.sql \
-    -f /opt/mobile/access.sql -f /opt/mobile/fixture.sql
+    -f /opt/mobile/access.sql -f /opt/mobile/ingest.sql -f /opt/mobile/fixture.sql
 for world in RU EN; do
     role=$(printf %s "$world" | tr A-Z a-z)
     printf '[game]\nuser=postgres\ndbname=postgres\n[reporting]\nuser=mobile_%s\ndbname=postgres\n' "$role" |

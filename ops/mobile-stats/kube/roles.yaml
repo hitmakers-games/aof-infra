@@ -1,0 +1,17 @@
+spec:
+  managed:
+    roles:
+      - name: mobile_reader
+        ensure: present
+        login: true
+        connectionLimit: 15
+        passwordSecret:
+          name: aof-stats-reader
+      - name: mobile_gateway
+        ensure: present
+        login: true
+        inherit: false
+        connectionLimit: 6
+        inRoles: [mobile_ru, mobile_en]
+        passwordSecret:
+          name: aof-stats-gateway

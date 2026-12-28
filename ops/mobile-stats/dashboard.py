@@ -6,7 +6,9 @@ from pathlib import Path
 languages = json.loads(Path(__file__).with_name("labels.json").read_text(encoding="utf-8"))
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--lang", choices=languages, default="ru")
-text = languages[parser.parse_args().lang]
+parser.add_argument("--default-world", choices=["ALL", "RU", "EN"], default="ALL")
+args = parser.parse_args()
+text = languages[args.lang]
 
 
 def literal(key):
@@ -16,9 +18,15 @@ def literal(key):
 DS = {"type": "postgres", "uid": "aof-mobile-stats"}
 WORLD = "${world:sqlstring}"
 APP = "${app:sqlstring}"
-DAY = "(now() AT TIME ZONE 'Europe/Moscow')::date"
+MSK_DAY = "(now() AT TIME ZONE 'Europe/Moscow')::date"
+# Before the MSK cutover the EN app day starts at 03:00 Moscow time. Show the
+# ongoing GMT day in EN until midnight GMT, instead of an artificial zero.
+DAY = f"""CASE WHEN {WORLD}='EN' AND (now() AT TIME ZONE 'GMT')::date < {MSK_DAY}
+         AND NOT EXISTS (SELECT 1 FROM mobile.report WHERE world='EN' AND day={MSK_DAY} AND aligned)
+         THEN (now() AT TIME ZONE 'GMT')::date ELSE {MSK_DAY} END"""
 TIME = "(day::timestamp AT TIME ZONE 'Europe/Moscow')"
 RANGE = "day BETWEEN ($__timeFrom()::timestamptz AT TIME ZONE 'Europe/Moscow')::date AND ($__timeTo()::timestamptz AT TIME ZONE 'Europe/Moscow')::date"
+RANGE += f" AND day <= {DAY}"
 TODAY = f"world={WORLD} AND app={APP} AND day={DAY}"
 CURRENT = f"FROM mobile.report WHERE {TODAY}"
 SELECTED = f"FROM mobile.report WHERE world={WORLD} AND app={APP} AND {RANGE}"
@@ -28,8 +36,9 @@ panels = []
 
 
 def variable(name, title, labels):
+    selected = args.default_world if name == "world" else "ALL"
     return dict(type="custom", name=name, label=title, multi=False, includeAll=False,
-                current={"text": labels["ALL"], "value": "ALL"},
+                current={"text": labels[selected], "value": selected},
                 query=", ".join(f"{label} : {value}" for value, label in labels.items()))
 
 
@@ -66,16 +75,19 @@ SELECT CASE WHEN max(captured) IS NULL THEN {literal('missing')}
             ELSE {literal('today')} || '  ·  ' || to_char(min(captured) AT TIME ZONE 'Europe/Moscow','DD.MM  HH24:MI') || ' MSK' END
        || CASE WHEN EXISTS (SELECT 1 {SELECTED} AND NOT aligned) THEN '  ·  ' || {literal('local')} ELSE '' END AS status
 {CURRENT}""", "none", dict(stat, text=dict(valueSize=16), reduceOptions=dict(values=True, fields="/.*/", calcs=[])), color="text")
-for i, (metric, label, unit, color) in enumerate([
-        ("dau", "DAU", "none", "purple"), ("newcomers", text["newcomers"], "none", "blue"),
-        ("gross", text["gross"], "suffix: ₽", "green"), ("payers", text["payers"], "none", "orange")]):
+for i, (metric, label, suffix, color) in enumerate([
+        ("dau", "DAU", "", "purple"), ("newcomers", text["newcomers"], "", "blue"),
+        ("gross", text["gross"], " ₽", "green"), ("payers", text["payers"], "", "orange")]):
     panel("stat", label, (i*6, 2, 6, 4), f"""
-SELECT v.amount AS "{label}" FROM mobile.report
-CROSS JOIN LATERAL (VALUES (1,prev_{metric}), (2,{metric})) v(seq,amount)
-WHERE {TODAY} ORDER BY v.seq""", unit, dict(stat, showPercentChange=True),
+SELECT trim_scale({metric}::numeric)::text || '{suffix}' ||
+       CASE WHEN prev_{metric}>0 AND NOT stale
+            THEN '   ' || CASE WHEN {metric}>prev_{metric} THEN '+' ELSE '' END ||
+                 round(100.0*({metric}-prev_{metric})/prev_{metric},1)::text || '%'
+            ELSE '' END AS "{label}"
+{CURRENT}""", "none", dict(stat, reduceOptions=dict(values=True, fields="/.*/", calcs=[])),
           text["versus"], color)
 
-table = panel("table", text["summary"], (0, 6, 24, 6), f"""
+table = panel("table", text["summary"], (0, 6, 24, 7), f"""
 SELECT {LABEL} AS "{text['app']}", dau AS "DAU", newcomers AS "{text['newcomers']}", mau AS "MAU",
        gross AS "{text['gross']}, ₽", net AS "{text['net']}, ₽", payers AS "{text['payers']}",
        arpu AS "ARPU, ₽", arppu AS "ARPPU, ₽", conversion AS "{text['conversion']}, %"
@@ -84,9 +96,9 @@ ORDER BY CASE app WHEN 'ANDROID' THEN 1 WHEN 'IOS' THEN 2 WHEN 'RUSTORE' THEN 3 
               "none", dict(showHeader=True, cellHeight="sm"),
               text["dedup"])
 table["fieldConfig"]["overrides"] = [{"matcher": {"id": "byName", "options": text["app"]},
-                                     "properties": [{"id": "custom.width", "value": 175}]},
+                                     "properties": [{"id": "custom.width", "value": 150}]},
                                     {"matcher": {"id": "byRegexp", "options": f"/^(?!{text['app']}).+/"},
-                                     "properties": [{"id": "custom.minWidth", "value": 85}]}]
+                                     "properties": [{"id": "custom.minWidth", "value": 72}]}]
 
 
 def by_app(metric):
@@ -100,15 +112,15 @@ for n, (key, title, unit) in enumerate([
         ("gross", text["operators"], "suffix: ₽"), ("payers", text["payerMetric"], "short"),
         ("mau", "MAU " + text["mtd"], "short"), ("conversion", text["convMetric"], "percent"),
         ("arpu", "ARPU", "suffix: ₽"), ("arppu", "ARPPU", "suffix: ₽")]):
-    panel("timeseries", title, (n%2*12, 12+n//2*8, 12, 8), by_app(key), unit)
-panel("timeseries", text["retention"], (0, 44, 12, 8),
+    panel("timeseries", title, (n%2*12, 13+n//2*8, 12, 8), by_app(key), unit)
+panel("timeseries", text["retention"], (0, 45, 12, 8),
       f'SELECT {TIME} AS time, r1 AS "R1",r2 AS "R2",r7 AS "R7",r30 AS "R30" {SELECTED} ORDER BY 1',
       "percent", description=text["retentionTip"])
-panel("timeseries", text["ltvMetric"], (12, 44, 12, 8),
+panel("timeseries", text["ltvMetric"], (12, 45, 12, 8),
       f'SELECT {TIME} AS time, ltv30 AS "LTV 30" {SELECTED} ORDER BY 1',
       "suffix: ₽", description=text["lifetimeTip"])
 for index, (key, label, unit) in enumerate([("dau", "DAU", "none"), ("gross", text["gross"], "suffix: ₽")]):
-    panel("timeseries", label + " " + text["worlds"], (index*12, 52, 12, 8),
+    panel("timeseries", label + " " + text["worlds"], (index*12, 53, 12, 8),
           f"""SELECT {TIME} AS time, {key} AS value, world AS metric FROM mobile.report
               WHERE {RANGE} AND app={APP} AND world<>'ALL' AND ({WORLD}='ALL' OR world={WORLD}) ORDER BY 1,3""", unit)
 

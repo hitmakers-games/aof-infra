@@ -67,3 +67,21 @@ BEGIN
     END IF;
 END $checks$;
 ROLLBACK;
+
+-- Local fixture only. A writer may not submit another world's four rows, even with valid dates.
+SET ROLE mobile_ru;
+DO $check$
+DECLARE wrong_world jsonb;
+BEGIN
+    SELECT jsonb_agg(to_jsonb(d) || jsonb_build_object('world','EN')) INTO wrong_world
+        FROM mobile.daily d WHERE d.day=current_date;
+    BEGIN
+        PERFORM mobile_api.aof_mobile_ingest_v1(wrong_world,0,0,10);
+        RAISE EXCEPTION 'The receiver accepted a different world';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
+    IF has_function_privilege('mobile_reader','mobile_api.aof_mobile_ingest_v1(jsonb,integer,integer,integer)','EXECUTE') THEN
+        RAISE EXCEPTION 'Dashboard reader has writer permissions';
+    END IF;
+END $check$;
+RESET ROLE;
