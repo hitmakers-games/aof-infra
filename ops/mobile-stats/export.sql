@@ -1,0 +1,97 @@
+-- Local game database, read-only. Only aggregate values leave the host.
+-- All date upper bounds are exclusive. Capture the old local-day series only before cutover.
+COPY (
+WITH params AS (
+    SELECT :'world'::text AS world, :'since'::date AS aligned_from,
+           :'zone'::text AS game_zone, now() AS captured,
+           (now() AT TIME ZONE 'Europe/Moscow')::date AS today
+), bounds AS (
+    SELECT *, greatest(today - :days, (SELECT min(activity_day) FROM play_platform_day)) AS first_day
+      FROM params WHERE EXISTS (SELECT 1 FROM play_platform_day WHERE confirmed)
+), period AS (
+    SELECT *, date_trunc('month',first_day)::date AS month_start FROM bounds
+), facts AS MATERIALIZED (
+    SELECT activity_day AS day, player_id, platform, event
+      FROM play_platform_day, period
+     WHERE confirmed AND event IN ('PLAY','START') AND activity_day BETWEEN month_start AND today
+       AND (world='RU' OR activity_day < aligned_from)
+    UNION ALL
+    SELECT activity_day, player_id, platform, event
+      FROM play_platform_msk, period
+     WHERE world='EN' AND activity_day BETWEEN greatest(aligned_from,month_start) AND today
+), grid AS (
+    SELECT d::date AS day, app
+      FROM period CROSS JOIN LATERAL generate_series(month_start,today,interval '1 day') d
+      CROSS JOIN (VALUES ('ALL'),('ANDROID'),('IOS'),('RUSTORE')) apps(app)
+), people AS (
+    -- Deduplicate at both grains before summing. The total is not the sum of stores.
+    SELECT day, coalesce(platform,'ALL') AS app, player_id, bool_or(event='START') AS newcomer
+      FROM facts WHERE platform IN ('ANDROID','IOS','RUSTORE')
+     GROUP BY GROUPING SETS ((day,platform,player_id),(day,player_id))
+    HAVING bool_or(event='PLAY')
+), first_plays AS (
+    SELECT *, row_number() OVER (PARTITION BY date_trunc('month',day),app,player_id ORDER BY day)=1 AS first_play
+      FROM people
+), activity AS (
+    -- A character created yesterday and first active today is new for the month only.
+    SELECT p.day, p.app, count(*) AS dau, count(*) FILTER (WHERE p.newcomer) AS newcomers,
+           count(*) FILTER (WHERE p.first_play) AS first_this_month,
+           count(*) FILTER (WHERE p.first_play AND s.player_id IS NOT NULL) AS new_this_month
+      FROM first_plays p
+      LEFT JOIN facts s ON s.player_id=p.player_id AND s.event='START'
+       AND s.platform IN ('ANDROID','IOS','RUSTORE') AND (p.app='ALL' OR p.app=s.platform)
+       AND s.day BETWEEN date_trunc('month',p.day)::date AND p.day
+     GROUP BY p.day,p.app
+), audience AS (
+    SELECT day, app, coalesce(dau,0) AS dau, coalesce(newcomers,0) AS newcomers,
+           sum(coalesce(first_this_month,0)) OVER m AS mau,
+           sum(coalesce(new_this_month,0)) OVER m AS month_new
+      FROM grid LEFT JOIN activity USING(day,app)
+    WINDOW m AS (PARTITION BY app,date_trunc('month',day) ORDER BY day)
+), orders AS MATERIALIZED (
+    SELECT player_id, ((initiated_at AT TIME ZONE game_zone) AT TIME ZONE 'Europe/Moscow')::date AS day,
+           CASE operator WHEN 'playmarket' THEN 'ANDROID' WHEN 'apple' THEN 'IOS' WHEN 'rustore' THEN 'RUSTORE' END AS app,
+           sum_rub_total AS gross, sum_rub_our AS net
+      FROM payment, period
+     WHERE payment_status='GEMS_TAKEN' AND player_id NOT IN (87019) AND sum_rub_total > 0
+       AND initiated_at >= ((first_day::timestamp AT TIME ZONE 'Europe/Moscow') AT TIME ZONE game_zone)
+       AND initiated_at < (((today+1)::timestamp AT TIME ZONE 'Europe/Moscow') AT TIME ZONE game_zone)
+), buyers AS (
+    SELECT day, coalesce(app,'ALL') AS app, player_id, sum(gross) AS gross, sum(net) AS net
+      FROM orders WHERE app IS NOT NULL
+     GROUP BY GROUPING SETS ((day,app,player_id),(day,player_id))
+), sales AS (
+    SELECT day, app, sum(gross) AS gross, sum(net) AS net, count(*) AS payers,
+           count(p.player_id) AS active_payers
+      FROM buyers LEFT JOIN people p USING(day,app,player_id)
+     GROUP BY day, app
+), starts AS (
+    SELECT day, platform AS app, player_id FROM facts, period
+     WHERE day >= first_day AND event='START' AND platform IN ('ANDROID','IOS','RUSTORE')
+), visits AS (
+    SELECT DISTINCT day, player_id FROM facts WHERE event='PLAY'
+), retention AS (
+    SELECT s.day, coalesce(s.app,'ALL') AS app, count(DISTINCT s.player_id) AS cohort,
+           count(*) FILTER (WHERE v.day=s.day+1) AS r1, count(*) FILTER (WHERE v.day=s.day+2) AS r2,
+           count(*) FILTER (WHERE v.day=s.day+7) AS r7, count(*) FILTER (WHERE v.day=s.day+30) AS r30
+      FROM starts s LEFT JOIN visits v ON v.player_id=s.player_id AND v.day IN (s.day+1,s.day+2,s.day+7,s.day+30)
+     GROUP BY GROUPING SETS ((s.day,s.app),(s.day))
+), lifetime AS (
+    -- First 30 days of a start cohort include all payment routes of its characters.
+    SELECT s.day, coalesce(s.app,'ALL') AS app, sum(o.gross) AS revenue30
+      FROM starts s JOIN orders o ON o.player_id=s.player_id AND o.day BETWEEN s.day AND s.day+29
+     GROUP BY GROUPING SETS ((s.day,s.app),(s.day))
+)
+SELECT world, day, app, captured, day >= aligned_from AS aligned,
+       dau, newcomers, mau, month_new, coalesce(gross,0), coalesce(net,0), coalesce(payers,0),
+       coalesce(active_payers,0), coalesce(cohort,0),
+       CASE WHEN day+1 < today THEN coalesce(r1,0) END,
+       CASE WHEN day+2 < today THEN coalesce(r2,0) END,
+       CASE WHEN day+7 < today THEN coalesce(r7,0) END,
+       CASE WHEN day+30 < today THEN coalesce(r30,0) END,
+       CASE WHEN day+30 <= today THEN coalesce(revenue30,0) END
+  FROM audience LEFT JOIN sales USING(day,app) LEFT JOIN retention USING(day,app) LEFT JOIN lifetime USING(day,app)
+ CROSS JOIN period
+ WHERE day >= first_day
+ ORDER BY day,app
+) TO STDOUT WITH (FORMAT csv);

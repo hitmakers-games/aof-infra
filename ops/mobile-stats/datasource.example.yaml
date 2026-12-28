@@ -1,0 +1,20 @@
+apiVersion: 1
+datasources:
+  - name: Mirrorland mobile
+    orgId: $MOBILE_ORG_ID
+    uid: aof-mobile-stats
+    type: postgres
+    access: proxy
+    editable: false
+    url: $MOBILE_PG_ADDRESS
+    user: mobile_reader
+    secureJsonData:
+      password: $MOBILE_READER_PASSWORD
+    jsonData:
+      database: mobile_stats
+      sslmode: verify-full
+      tlsConfigurationMethod: file-path
+      sslRootCertFile: /etc/grafana/mobile/ca.pem
+      postgresVersion: 1300
+      maxOpenConns: 5
+      maxIdleConns: 2

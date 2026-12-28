@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh mobile aggregates every five minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/5:10
+AccuracySec=5s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
