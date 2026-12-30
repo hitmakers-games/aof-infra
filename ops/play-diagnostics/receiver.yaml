@@ -1,0 +1,115 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aof-play-signal-to-db
+  namespace: observability
+spec:
+  podSelector:
+    matchLabels: {cnpg.io/cluster: aof-stats-db}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: aof-play-signal}
+      ports: [{protocol: TCP, port: 5432}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aof-play-signal
+  namespace: observability
+spec:
+  podSelector:
+    matchLabels: {app: aof-play-signal}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: ingress-nginx}
+          podSelector:
+            matchLabels: {app.kubernetes.io/component: controller}
+      ports: [{protocol: TCP, port: 3000}]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {cnpg.io/cluster: aof-stats-db}
+      ports: [{protocol: TCP, port: 5432}]
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aof-play-signal
+  namespace: observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: aof-play-signal}
+  template:
+    metadata:
+      labels: {app: aof-play-signal}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: postgrest
+          image: docker.io/postgrest/postgrest:v13.0.8@sha256:d09618df2b7b9547c80a076c2f4045b326be8d7ac06060d263caefec1334e3c9
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: aof-play-gateway, key: password}
+            - name: PGRST_DB_URI
+              value: "postgresql://play_gateway@aof-stats-db-rw.observability.svc.cluster.local:5432/mobile_stats?sslmode=verify-full&sslrootcert=/certs/ca.crt"
+            - {name: PGRST_DB_SCHEMAS, value: play_signal}
+            - {name: PGRST_DB_CONFIG, value: "false"}
+            - {name: PGRST_DB_POOL, value: "3"}
+            - {name: PGRST_DB_MAX_ROWS, value: "1"}
+            - {name: PGRST_OPENAPI_MODE, value: disabled}
+            - {name: PGRST_DB_ANON_ROLE, value: play_gateway}
+            - {name: PGRST_ADMIN_SERVER_PORT, value: "3001"}
+            - {name: PGRST_LOG_LEVEL, value: warn}
+            - {name: GHCRTS, value: "-N1"}
+          ports:
+            - {name: http, containerPort: 3000}
+            - {name: health, containerPort: 3001}
+          readinessProbe:
+            httpGet: {path: /ready, port: health}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /live, port: health}
+            initialDelaySeconds: 45
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 20m, memory: 48Mi}
+            limits: {cpu: 250m, memory: 192Mi}
+          volumeMounts:
+            - {name: public-ca, mountPath: /certs, readOnly: true}
+      volumes:
+        - name: public-ca
+          secret:
+            secretName: aof-stats-db-ca
+            items:
+              - {key: ca.crt, path: ca.crt}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aof-play-signal
+  namespace: observability
+spec:
+  selector: {app: aof-play-signal}
+  ports:
+    - {port: 80, targetPort: http}
