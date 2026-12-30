@@ -1,0 +1,51 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aof-play-import
+  namespace: observability
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "48k"
+    nginx.ingress.kubernetes.io/limit-rps: "4"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "8"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [grafana.k8s.zazer.fun]
+      secretName: grafana-k8s-zazer-fun-tls
+  rules:
+    - host: grafana.k8s.zazer.fun
+      http:
+        paths:
+          - path: /rpc/aof_play_import_v1
+            pathType: Exact
+            backend:
+              service:
+                name: aof-mobile-ingest
+                port: {number: 80}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aof-play-signal
+  namespace: observability
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "1k"
+    nginx.ingress.kubernetes.io/limit-rps: "5"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "8"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [grafana.k8s.zazer.fun]
+      secretName: grafana-k8s-zazer-fun-tls
+  rules:
+    - host: grafana.k8s.zazer.fun
+      http:
+        paths:
+          - path: /rpc/aof_play_event_v1
+            pathType: Exact
+            backend:
+              service:
+                name: aof-play-signal
+                port: {number: 80}

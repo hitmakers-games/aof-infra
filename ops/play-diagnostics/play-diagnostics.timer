@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Google Play checkouts after the aggregate job
+
+[Timer]
+OnCalendar=*-*-* *:02,17,32,47:00 UTC
+AccuracySec=5s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
