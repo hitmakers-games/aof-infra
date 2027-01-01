@@ -1,0 +1,24 @@
+[Unit]
+Description=Mirrorland mobile aggregate export
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=aof_mobile_report
+EnvironmentFile=/etc/mobile-stats/export.env
+Environment=PGSERVICEFILE=/etc/mobile-stats/pg_service.conf
+Environment=PGPASSFILE=/etc/mobile-stats/pgpass
+ExecStart=/bin/sh /opt/mobile-stats/collect.sh
+TimeoutStartSec=150
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+PrivateDevices=yes
+RestrictSUIDSGID=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+Nice=10

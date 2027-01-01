@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aof-mobile-ingest
+  namespace: observability
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "48k"
+    nginx.ingress.kubernetes.io/limit-rps: "2"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "15"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [grafana.k8s.zazer.fun]
+      secretName: grafana-k8s-zazer-fun-tls
+  rules:
+    - host: grafana.k8s.zazer.fun
+      http:
+        paths:
+          - path: /rpc/aof_mobile_ingest_v1
+            pathType: Exact
+            backend:
+              service:
+                name: aof-mobile-ingest
+                port: {number: 80}
